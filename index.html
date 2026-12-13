@@ -1,0 +1,41 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Happy Birthday</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#ffe9d6;font-family:'Space Grotesk',sans-serif;color:#1d1d1b;padding:20px}
+.box{width:min(380px,100%);background:#fff;border:3px solid #1d1d1b;box-shadow:8px 8px 0 #1d1d1b;border-radius:10px;padding:26px}
+h1{margin:0;font-size:40px;line-height:.95;letter-spacing:-1.5px}h1 span{color:#ff4f2e}
+p{font-family:Caveat,cursive;font-size:26px;color:#ff4f2e;margin:8px 0 18px}
+input,button{width:100%;font:inherit;font-size:18px;padding:12px;border:2px solid #1d1d1b;border-radius:8px}
+button{margin-top:10px;background:#ff4f2e;color:#fff;font-weight:700;cursor:pointer}
+#msg{min-height:22px;margin-top:10px;font-size:14px}
+</style></head><body>
+<form class="box" id="f">
+  <h1>Happy<br><span>Birthday!</span></h1>
+  <p>this one's just for you</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="off" autocapitalize="off" autofocus>
+  <button id="go">Open</button>
+  <div id="msg"></div>
+</form>
+<script>
+const ITER=600000, msg=document.getElementById("msg");
+const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const blob=fetch("payload.bin",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("load");return r.arrayBuffer()}).then(b=>new Uint8Array(b));
+async function derive(pw,salt){
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw.trim().toLowerCase()),"PBKDF2",false,["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:ITER,hash:"SHA-256"},base,256));
+}
+async function unlock(keyBytes){
+  const d=await blob, key=await crypto.subtle.importKey("raw",keyBytes,"AES-GCM",false,["decrypt"]);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:d.slice(16,28)},key,d.slice(28));
+  try{localStorage.setItem("k34",b64(keyBytes))}catch(e){}
+  const html=new TextDecoder().decode(pt);document.open();document.write(html);document.close();
+}
+(async()=>{const s=localStorage.getItem("k34");if(s){try{await unlock(unb64(s))}catch(e){localStorage.removeItem("k34")}}})();
+document.getElementById("f").onsubmit=async e=>{
+  e.preventDefault();msg.textContent="Opening…";
+  try{const d=await blob;await unlock(await derive(document.getElementById("pw").value,d.slice(0,16)))}
+  catch(err){msg.textContent=err.message==="load"?"Couldn't load the page. Check your connection and try again.":"That's not it. Try again."}
+};
+</script></body></html>
